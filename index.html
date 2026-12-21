@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Khoutba en français</title>
+<style>
+body{margin:0;background:#000;color:#eee;font:22px/1.45 -apple-system,sans-serif;padding:16px 16px 120px}
+p{margin:0 0 14px}
+small{display:block;color:#888;font-size:15px}
+#etat{color:#8c8;font-size:15px}
+footer{position:fixed;left:0;right:0;bottom:0;background:#111;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+button{font-size:18px;padding:14px;border:0;border-radius:10px;background:#2a7;color:#fff;flex:1}
+button.sec{background:#333;flex:0 0 auto}
+</style>
+</head>
+<body>
+<div id="etat">Appuie sur Écouter. La traduction automatique peut se tromper.</div>
+<div id="texte"></div>
+<p><small id="direct" dir="rtl"></small></p>
+<footer>
+<button id="go">Écouter</button>
+<button class="sec" id="mail">E-mail</button>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let actif = false, rec, verrou, file = Promise.resolve(), attente = '', minuteur;
+
+function lire(){ try { return localStorage.getItem('mail') || ''; } catch(e) { return ''; } }
+$('mail').onclick = () => {
+  const m = prompt('Ton e-mail (envoyé au service de traduction pour augmenter le quota gratuit) :', lire());
+  if (m !== null) try { localStorage.setItem('mail', m.trim()); } catch(e) {}
+};
+
+// MyMemory limite la taille de chaque requête : on coupe en petits morceaux
+function morceaux(t){
+  const out = []; let c = '';
+  for (const mot of t.split(/\s+/)) {
+    if (c && (c + ' ' + mot).length > 150) { out.push(c); c = mot; }
+    else c = c ? c + ' ' + mot : mot;
+  }
+  if (c) out.push(c);
+  return out;
+}
+
+async function traduire(ar){
+  let url = 'https://api.mymemory.translated.net/get?langpair=ar|fr&q=' + encodeURIComponent(ar);
+  if (lire()) url += '&de=' + encodeURIComponent(lire());
+  const d = await (await fetch(url)).json();
+  if (Number(d.responseStatus) !== 200) throw new Error(d.responseDetails || 'quota atteint ?');
+  return d.responseData.translatedText;
+}
+
+function envoyer(){
+  clearTimeout(minuteur);
+  const bloc = attente.trim(); attente = '';
+  if (!bloc) return;
+  for (const ar of morceaux(bloc)) {
+    const p = document.createElement('p');
+    const fr = document.createElement('span'); fr.textContent = '…';
+    const orig = document.createElement('small'); orig.textContent = ar; orig.dir = 'rtl';
+    p.append(fr, orig); $('texte').append(p);
+    file = file.then(async () => {
+      try { fr.textContent = await traduire(ar); }
+      catch(e) { fr.textContent = 'Non traduit : ' + e.message; }
+      scrollTo(0, document.body.scrollHeight);
+    });
+  }
+}
+
+function ecouter(){
+  rec = new SR();
+  rec.lang = 'ar-SA';
+  rec.continuous = true;
+  rec.interimResults = true;
+  let lus = 0;
+  rec.onresult = e => {
+    let direct = '';
+    for (let i = lus; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) { attente += ' ' + t; lus = i + 1; }
+      else direct += t;
+    }
+    $('direct').textContent = attente + ' ' + direct;
+    clearTimeout(minuteur);
+    if (attente.length > 100) envoyer(); else minuteur = setTimeout(envoyer, 3000);
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      stop(); $('etat').textContent = 'Autorise le micro et active la Dictée dans les réglages.';
+    } else $('etat').textContent = 'Micro : ' + e.error;
+  };
+  // Safari coupe régulièrement l'écoute : on la relance
+  rec.onend = () => { envoyer(); if (actif) setTimeout(() => actif && ecouter(), 300); };
+  try { rec.start(); $('etat').textContent = 'Écoute en cours…'; }
+  catch(e) { setTimeout(() => actif && ecouter(), 1000); }
+}
+
+async function garderAllume(){ try { verrou = await navigator.wakeLock.request('screen'); } catch(e) {} }
+document.addEventListener('visibilitychange', () => { if (actif && !document.hidden) garderAllume(); });
+
+function stop(){
+  actif = false; rec && rec.stop(); verrou && verrou.release();
+  $('go').textContent = 'Écouter'; $('etat').textContent = 'Arrêté.';
+}
+
+$('go').onclick = () => {
+  if (actif) return stop();
+  if (!SR) return $('etat').textContent = 'Ouvre cette page dans Safari.';
+  actif = true; $('go').textContent = 'Arrêter';
+  garderAllume(); ecouter();
+};
+</script>
+</body>
+</html>
