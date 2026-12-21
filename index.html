@@ -75,17 +75,22 @@ function ecouter(){
   rec.lang = 'ar-SA';
   rec.continuous = true;
   rec.interimResults = true;
-  let lus = 0;
-  rec.onresult = e => {
-    let direct = '';
-    for (let i = lus; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) { attente += ' ' + t; lus = i + 1; }
-      else direct += t;
-    }
-    $('direct').textContent = attente + ' ' + direct;
+  // On n'attend pas que Safari déclare la phrase "terminée" : on suit les mots déjà traduits
+  let envoyes = 0, mots = [];
+  const vider = () => {
     clearTimeout(minuteur);
-    if (attente.length > 100) envoyer(); else minuteur = setTimeout(envoyer, 3000);
+    attente = mots.slice(envoyes).join(' ');
+    envoyes = mots.length;
+    $('direct').textContent = '';
+    envoyer();
+  };
+  rec.onresult = e => {
+    mots = Array.from(e.results, r => r[0].transcript).join(' ').split(/\s+/).filter(Boolean);
+    const reste = mots.slice(envoyes);
+    $('direct').textContent = reste.join(' ');
+    if (actif) $('etat').textContent = 'Arabe reconnu (v2)';
+    clearTimeout(minuteur);
+    if (reste.length >= 15) vider(); else minuteur = setTimeout(vider, 2000);
   };
   rec.onerror = e => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -93,8 +98,8 @@ function ecouter(){
     } else $('etat').textContent = 'Micro : ' + e.error;
   };
   // Safari coupe régulièrement l'écoute : on la relance
-  rec.onend = () => { envoyer(); if (actif) setTimeout(() => actif && ecouter(), 300); };
-  try { rec.start(); $('etat').textContent = 'Écoute en cours…'; }
+  rec.onend = () => { vider(); if (actif) setTimeout(() => actif && ecouter(), 300); };
+  try { rec.start(); $('etat').textContent = 'Écoute en cours… (v2)'; }
   catch(e) { setTimeout(() => actif && ecouter(), 1000); }
 }
 
