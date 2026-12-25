@@ -4,18 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a2620">
 <title>Khoutba en français</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#000;color:#eee;font:24px/1.45 -apple-system,sans-serif;padding:16px 16px 140px}
-p{margin:0 0 16px}
-p.live{color:#9ad}
-#etat{color:#8c8;font-size:15px;margin-bottom:12px}
-footer{position:fixed;left:0;right:0;bottom:0;background:#111;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
-button{font-size:18px;padding:14px;border:0;border-radius:10px;background:#2a7;color:#fff;flex:1}
-button.sec{background:#333;flex:0 0 auto}
+:root{--nuit:#0a2620;--nuit2:#0f3a31;--or:#d6b46a;--creme:#f5eedb;--doux:#9fc4b4}
+*{box-sizing:border-box}
+html{background:var(--nuit)}
+body{margin:0;min-height:100vh;color:var(--creme);font:25px/1.6 Lora,Georgia,serif;
+  background:
+   radial-gradient(120% 60% at 50% 0%,#14503f 0%,transparent 70%),
+   var(--nuit);
+  background-attachment:fixed;
+  padding:0 20px 150px}
+header{text-align:center;padding:calc(env(safe-area-inset-top) + 26px) 0 14px}
+.bismillah{font:400 34px/1.5 Amiri,serif;color:var(--or);direction:rtl}
+.nom{font:500 13px Lora,serif;letter-spacing:.35em;text-transform:uppercase;color:var(--doux);margin-top:2px}
+.sep{display:flex;align-items:center;gap:12px;color:var(--or);margin:14px auto 6px;max-width:320px}
+.sep:before,.sep:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--or))}
+.sep:after{transform:scaleX(-1)}
+.sep i{width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--or)}
+#etat{text-align:center;font-size:14px;color:var(--doux);margin:0 0 22px;min-height:20px}
+#texte p{margin:0 0 20px;padding-right:16px;border-right:2px solid transparent;animation:ap .4s ease}
+#texte p.live{color:var(--or);border-right-color:var(--or)}
+@keyframes ap{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+footer{z-index:2;position:fixed;left:0;right:0;bottom:0;padding:18px 20px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,var(--nuit) 55%,transparent);display:flex;gap:10px;align-items:center}
+button{font:500 19px Lora,serif;letter-spacing:.04em;padding:16px;border-radius:999px;border:1px solid var(--or);
+  color:var(--nuit);background:linear-gradient(180deg,#e6c984,#c9a45a);flex:1;box-shadow:0 6px 20px #0006}
+button.on{background:transparent;color:var(--or)}
+button.sec{flex:0 0 auto;background:var(--nuit2);color:var(--or);padding:16px 22px;box-shadow:none}
+.deco{position:fixed;left:0;right:0;z-index:0;pointer-events:none}
+header,#etat,#texte{position:relative;z-index:1}
+.arche{top:calc(env(safe-area-inset-top) + 4px);margin:auto;width:min(92vw,420px);opacity:.2}
 </style>
 </head>
 <body>
+<svg class="deco arche" viewBox="0 0 300 420" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+  <path d="M30 420V190C30 110 90 60 150 8C210 60 270 110 270 190V420" fill="none" stroke="#d6b46a" stroke-width="1.5"/>
+  <path d="M50 420V192C50 122 100 78 150 34C200 78 250 122 250 192V420" fill="none" stroke="#d6b46a" stroke-width="1" opacity=".6"/>
+  <circle cx="150" cy="150" r="3" fill="#d6b46a"/>
+</svg>
+<header>
+  <div class="bismillah">بسم الله الرحمن الرحيم</div>
+  <div class="nom">Khoutba en français</div>
+  <div class="sep"><i></i></div>
+</header>
 <div id="etat">Appuie sur Écouter. La traduction automatique peut se tromper.</div>
 <div id="texte"></div>
 <footer>
@@ -54,7 +90,7 @@ function maj(seg){
   seg.busy = true; seg.dirty = false;
   const texte = seg.ar;
   traduire(texte)
-    .then(fr => { seg.p.textContent = fr; $('etat').textContent = 'Écoute en cours… (v3)'; })
+    .then(fr => { seg.p.textContent = fr; $('etat').textContent = 'Écoute en cours…'; })
     .catch(e => { $('etat').textContent = 'Traduction : ' + e.message; })
     .finally(() => {
       seg.busy = false;
@@ -93,7 +129,7 @@ function ecouter(){
   };
   // Safari coupe régulièrement l'écoute : on fige la phrase et on relance
   rec.onend = () => { figer(); if (actif) setTimeout(() => actif && ecouter(), 300); };
-  try { rec.start(); $('etat').textContent = 'Écoute en cours… (v3)'; }
+  try { rec.start(); $('etat').textContent = 'Écoute en cours…'; }
   catch(e) { setTimeout(() => actif && ecouter(), 1000); }
 }
 
@@ -102,13 +138,13 @@ document.addEventListener('visibilitychange', () => { if (actif && !document.hid
 
 function stop(){
   actif = false; rec && rec.stop(); verrou && verrou.release();
-  $('go').textContent = 'Écouter'; $('etat').textContent = 'Arrêté.';
+  $('go').textContent = 'Écouter'; $('go').classList.remove('on'); $('etat').textContent = 'Arrêté.';
 }
 
 $('go').onclick = () => {
   if (actif) return stop();
   if (!SR) return $('etat').textContent = 'Ouvre cette page dans Safari.';
-  actif = true; $('go').textContent = 'Arrêter';
+  actif = true; $('go').textContent = 'Arrêter'; $('go').classList.add('on');
   garderAllume(); ecouter();
 };
 </script>
